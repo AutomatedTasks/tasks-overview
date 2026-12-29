@@ -1,15 +1,15 @@
 
-<!
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Daily Notes - Encryption Test</title>
+  <title>Daily Notes - Storage Test</title>
 </head>
 <body>
-  <h1>Daily Notes Encryption Test</h1>
-  <p>Testing encryption, decryption, and incorrect passwords.</p>
+  <h1>Daily Notes - Encryption Storage Test</h1>
+
+  <p>Save encrypted information, then unlock it later.</p>
 
   <label for="password">Test password:</label>
   <input type="password" id="password" autocomplete="off">
@@ -21,13 +21,13 @@
 
   <br><br>
 
-  <button id="testButton">Run Encryption Tests</button>
+  <button id="saveButton">Encrypt and Save</button>
+  <button id="unlockButton">Unlock Saved Message</button>
 
   <h2>Result</h2>
   <pre id="result">Waiting for test...</pre>
 
   <script>
-    const button = document.getElementById("testButton");
     const result = document.getElementById("result");
 
     async function makeKey(password, salt) {
@@ -55,7 +55,18 @@
       );
     }
 
-    button.addEventListener("click", async () => {
+    function toBase64(bytes) {
+      return btoa(String.fromCharCode(...bytes));
+    }
+
+    function fromBase64(value) {
+      return Uint8Array.from(
+        atob(value),
+        character => character.charCodeAt(0)
+      );
+    }
+
+    document.getElementById("saveButton").addEventListener("click", async () => {
       try {
         const password = document.getElementById("password").value;
         const message = document.getElementById("message").value;
@@ -69,51 +80,68 @@
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const iv = crypto.getRandomValues(new Uint8Array(12));
 
-        const correctKey = await makeKey(password, salt);
+        const key = await makeKey(password, salt);
 
         const encrypted = await crypto.subtle.encrypt(
           { name: "AES-GCM", iv: iv },
-          correctKey,
+          key,
           encoder.encode(message)
         );
 
-        const decrypted = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv: iv },
-          correctKey,
-          encrypted
-        );
+        const record = {
+          version: 1,
+          salt: toBase64(salt),
+          iv: toBase64(iv),
+          ciphertext: toBase64(new Uint8Array(encrypted))
+        };
 
-        const recoveredMessage = new TextDecoder().decode(decrypted);
-
-        let wrongPasswordResult;
-
-        try {
-          const wrongKey = await makeKey(
-            password + "-incorrect",
-            salt
-          );
-
-          await crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: iv },
-            wrongKey,
-            encrypted
-          );
-
-          wrongPasswordResult = "UNEXPECTED: Wrong password succeeded.";
-        } catch (error) {
-          wrongPasswordResult = "PASSED: Wrong password could not decrypt the data.";
-        }
+        localStorage.setItem("dailyNotesEncryptionTest", JSON.stringify(record));
 
         result.textContent =
-          "CORRECT PASSWORD TEST\n" +
-          "PASSED: " + (recoveredMessage === message) + "\n\n" +
-          "Original message: " + message + "\n" +
-          "Decrypted message: " + recoveredMessage + "\n\n" +
-          "INCORRECT PASSWORD TEST\n" +
-          wrongPasswordResult + "\n\n" +
-          "All encryption happened locally in your browser.";
+          "SUCCESS: Encrypted message saved in this browser.\n\n" +
+          "Only the encrypted data was saved. You can now close or reload this page.";
       } catch (error) {
-        result.textContent = "Test failed: " + error.message;
+        result.textContent = "Save failed: " + error.message;
+      }
+    });
+
+    document.getElementById("unlockButton").addEventListener("click", async () => {
+      try {
+        const password = document.getElementById("password").value;
+
+        if (!password) {
+          result.textContent = "Please enter your test password.";
+          return;
+        }
+
+        const saved = localStorage.getItem("dailyNotesEncryptionTest");
+
+        if (!saved) {
+          result.textContent = "No saved test message was found.";
+          return;
+        }
+
+        const record = JSON.parse(saved);
+        const salt = fromBase64(record.salt);
+        const iv = fromBase64(record.iv);
+        const ciphertext = fromBase64(record.ciphertext);
+
+        const key = await makeKey(password, salt);
+
+        const decrypted = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: iv },
+          key,
+          ciphertext
+        );
+
+        const message = new TextDecoder().decode(decrypted);
+
+        result.textContent =
+          "SUCCESS: Saved message unlocked!\n\n" +
+          "Recovered message: " + message;
+      } catch (error) {
+        result.textContent =
+          "UNLOCK FAILED: The password may be incorrect, or the saved data may be damaged.";
       }
     });
   </script>
