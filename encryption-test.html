@@ -1,4 +1,5 @@
 
+<!
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,7 +9,7 @@
 </head>
 <body>
   <h1>Daily Notes Encryption Test</h1>
-  <p>This page tests whether your browser can encrypt and decrypt information locally.</p>
+  <p>Testing encryption, decryption, and incorrect passwords.</p>
 
   <label for="password">Test password:</label>
   <input type="password" id="password" autocomplete="off">
@@ -20,7 +21,7 @@
 
   <br><br>
 
-  <button id="testButton">Test Encryption</button>
+  <button id="testButton">Run Encryption Tests</button>
 
   <h2>Result</h2>
   <pre id="result">Waiting for test...</pre>
@@ -28,6 +29,31 @@
   <script>
     const button = document.getElementById("testButton");
     const result = document.getElementById("result");
+
+    async function makeKey(password, salt) {
+      const encoder = new TextEncoder();
+
+      const passwordKey = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+      );
+
+      return await crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: salt,
+          iterations: 600000,
+          hash: "SHA-256"
+        },
+        passwordKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
 
     button.addEventListener("click", async () => {
       try {
@@ -43,47 +69,49 @@
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const iv = crypto.getRandomValues(new Uint8Array(12));
 
-        const passwordKey = await crypto.subtle.importKey(
-          "raw",
-          encoder.encode(password),
-          "PBKDF2",
-          false,
-          ["deriveKey"]
-        );
-
-        const key = await crypto.subtle.deriveKey(
-          {
-            name: "PBKDF2",
-            salt: salt,
-            iterations: 600000,
-            hash: "SHA-256"
-          },
-          passwordKey,
-          {
-            name: "AES-GCM",
-            length: 256
-          },
-          false,
-          ["encrypt", "decrypt"]
-        );
+        const correctKey = await makeKey(password, salt);
 
         const encrypted = await crypto.subtle.encrypt(
           { name: "AES-GCM", iv: iv },
-          key,
+          correctKey,
           encoder.encode(message)
         );
 
         const decrypted = await crypto.subtle.decrypt(
           { name: "AES-GCM", iv: iv },
-          key,
+          correctKey,
           encrypted
         );
 
+        const recoveredMessage = new TextDecoder().decode(decrypted);
+
+        let wrongPasswordResult;
+
+        try {
+          const wrongKey = await makeKey(
+            password + "-incorrect",
+            salt
+          );
+
+          await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: iv },
+            wrongKey,
+            encrypted
+          );
+
+          wrongPasswordResult = "UNEXPECTED: Wrong password succeeded.";
+        } catch (error) {
+          wrongPasswordResult = "PASSED: Wrong password could not decrypt the data.";
+        }
+
         result.textContent =
-          "SUCCESS: Encryption and decryption worked!\n\n" +
+          "CORRECT PASSWORD TEST\n" +
+          "PASSED: " + (recoveredMessage === message) + "\n\n" +
           "Original message: " + message + "\n" +
-          "Decrypted message: " + new TextDecoder().decode(decrypted) + "\n\n" +
-          "Encrypted data was not sent to any server.";
+          "Decrypted message: " + recoveredMessage + "\n\n" +
+          "INCORRECT PASSWORD TEST\n" +
+          wrongPasswordResult + "\n\n" +
+          "All encryption happened locally in your browser.";
       } catch (error) {
         result.textContent = "Test failed: " + error.message;
       }
