@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Notes - Authentication Test</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #f3f7f3;
+      color: #26372c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 440px;
+      margin: 30px auto;
+      padding: 24px;
+      background: white;
+      border: 1px solid #dce8dd;
+      border-radius: 16px;
+    }
+
+    label {
+      display: block;
+      margin: 17px 0 7px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd8cc;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 13px;
+      border: 0;
+      border-radius: 8px;
+      background: #477c57;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    button.secondary {
+      background: #e7efe8;
+      color: #31583a;
+    }
+
+    button:disabled { opacity: 0.5; }
+
+    .hint {
+      color: #68776b;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    #result {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+      margin-top: 20px;
+      font-size: 14px;
+    }
+
+    .section {
+      margin-top: 25px;
+      padding-top: 18px;
+      border-top: 1px solid #e1e9e2;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Daily Notes</h1>
+    <h2>Authentication Test</h2>
+
+    <p class="hint">
+      Connect to your Supabase project to test account registration
+      and login. Your project details are entered here, not embedded
+      in the public source code.
+    </p>
+
+    <label for="projectUrl">Supabase Project URL</label>
+    <input id="projectUrl" type="url"
+      placeholder="https://your-project.supabase.co">
+
+    <label for="publishableKey">Supabase Publishable Key</label>
+    <input id="publishableKey" type="password"
+      placeholder="sb_publishable_...">
+
+    <button id="connectButton">Connect to Supabase</button>
+
+    <div class="section">
+      <h3>Account</h3>
+
+      <label for="email">Email address</label>
+      <input id="email" type="email"
+        autocomplete="email" placeholder="you@example.com">
+
+      <label for="password">Account password</label>
+      <input id="password" type="password"
+        autocomplete="current-password" placeholder="Account password">
+
+      <button id="signupButton" disabled>Create Account</button>
+      <button id="loginButton" class="secondary" disabled>Log In</button>
+      <button id="logoutButton" class="secondary" disabled>Log Out</button>
+    </div>
+
+    <h3>Connection and Account Status</h3>
+    <pre id="result">Not connected yet.</pre>
+  </main>
+
+  <script type="module">
+    import { createClient } from
+      "https://esm.sh/@supabase/supabase-js@2";
+
+    const result = document.getElementById("result");
+    const connectButton = document.getElementById("connectButton");
+    const signupButton = document.getElementById("signupButton");
+    const loginButton = document.getElementById("loginButton");
+    const logoutButton = document.getElementById("logoutButton");
+
+    let client = null;
+    let authSubscription = null;
+
+    function show(message) {
+      result.textContent = message;
+    }
+
+    function setConnected(connected) {
+      signupButton.disabled = !connected;
+      loginButton.disabled = !connected;
+    }
+
+    function updateSession(session) {
+      if (session) {
+        show(
+          "SUCCESS: You are logged in!\n\n" +
+          "Account email: " + session.user.email + "\n\n" +
+          "Your Supabase login session is active in this browser."
+        );
+        logoutButton.disabled = false;
+      } else {
+        show(
+          "Connected to Supabase.\n\n" +
+          "No active login session was found."
+        );
+        logoutButton.disabled = true;
+      }
+    }
+
+    connectButton.addEventListener("click", async () => {
+      const url = document.getElementById("projectUrl").value.trim().replace(/\/+$/, "");
+      const key = document.getElementById("publishableKey").value.trim();
+
+      if (!url || !key) {
+        show("Enter your Project URL and publishable key.");
+        return;
+      }
+
+      try {
+        const parsed = new URL(url);
+
+        if (parsed.protocol !== "https:" ||
+            !parsed.hostname.endsWith(".supabase.co") ||
+            parsed.pathname !== "/") {
+          throw new Error("Check that your Project URL is correct.");
+        }
+
+        connectButton.disabled = true;
+        show("Connecting...");
+
+        if (authSubscription) {
+          authSubscription.unsubscribe();
+          authSubscription = null;
+        }
+
+        client = createClient(url, key, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        });
+
+        setConnected(true);
+
+        const { data, error } = await client.auth.getSession();
+
+        if (error) throw error;
+
+        updateSession(data.session);
+
+        const { data: listener } = client.auth.onAuthStateChange(
+          (_event, session) => updateSession(session)
+        );
+
+        authSubscription = listener.subscription;
+
+      } catch (error) {
+        client = null;
+        setConnected(false);
+        show("Connection failed: " + error.message);
+      } finally {
+        connectButton.disabled = false;
+      }
+    });
+
+    signupButton.addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        show("Enter your email and account password.");
+        return;
+      }
+
+      signupButton.disabled = true;
+      show("Creating account...");
+
+      try {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        document.getElementById("password").value = "";
+
+        if (data.session) {
+          updateSession(data.session);
+        } else {
+          show(
+            "Registration request successful.\n\n" +
+            "Check your email for a confirmation link. " +
+            "You may need to confirm your email before logging in."
+          );
+        }
+      } catch (error) {
+        show("Registration failed: " + error.message);
+      } finally {
+        signupButton.disabled = false;
+      }
+    });
+
+    loginButton.addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        show("Enter your email and account password.");
+        return;
+      }
+
+      loginButton.disabled = true;
+      show("Logging in...");
+
+      try {
+        const { data, error } = await client.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        document.getElementById("password").value = "";
+        updateSession(data.session);
+      } catch (error) {
+        show("Login failed: " + error.message);
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    logoutButton.addEventListener("click", async () => {
+      if (!client) return;
+
+      logoutButton.disabled = true;
+
+      try {
+        const { error } = await client.auth.signOut();
+        if (error) throw error;
+        show("You have logged out successfully.");
+      } catch (error) {
+        show("Logout failed: " + error.message);
+        logoutButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
