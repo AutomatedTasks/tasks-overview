@@ -9,454 +9,459 @@
 
 <style>
 :root {
-  --green: #78a987;
-  --green-dark: #477b59;
-  --green-light: #eaf3eb;
-  --background: #f5f8f5;
-  --panel: #ffffff;
-  --border: #e1e9e1;
-  --text: #26352b;
-  --muted: #7d8980;
+  --green:#78a987;
+  --dark:#477b59;
+  --light:#eaf3eb;
+  --bg:#f5f8f5;
+  --border:#e1e9e1;
+  --text:#26352b;
+  --muted:#7d8980;
 }
-
-* { box-sizing: border-box; }
-
+* { box-sizing:border-box; }
 body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: var(--background);
-  color: var(--text);
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--text);
 }
-
-button {
-  font: inherit;
-  cursor: pointer;
-}
-
-.app {
-  display: flex;
-  min-height: 100vh;
-}
-
+button,input,textarea { font:inherit; }
+button { cursor:pointer; }
+.app { display:flex; min-height:100vh; }
 .sidebar {
-  width: 245px;
-  background: white;
-  border-right: 1px solid var(--border);
-  padding: 25px 17px;
-  flex-shrink: 0;
+  width:245px;
+  background:white;
+  border-right:1px solid var(--border);
+  padding:25px 17px;
+  flex-shrink:0;
 }
-
 .logo {
-  font-size: 23px;
-  font-weight: 750;
-  margin: 0 0 30px 8px;
-  color: var(--green-dark);
+  font-size:23px;
+  font-weight:750;
+  margin:0 0 30px 8px;
+  color:var(--dark);
 }
-
 .nav-label {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  margin: 22px 8px 10px;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:1px;
+  margin:22px 8px 10px;
 }
-
 .nav-button {
-  width: 100%;
-  padding: 11px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  text-align: left;
-  color: var(--text);
-  margin-bottom: 4px;
+  width:100%;
+  padding:11px;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  text-align:left;
+  color:var(--text);
+  margin-bottom:4px;
 }
-
-.nav-button:hover,
-.nav-button.active {
-  background: var(--green-light);
-  color: var(--green-dark);
+.nav-button:hover,.nav-button.active {
+  background:var(--light);
+  color:var(--dark);
 }
-
 .nav-button.reorder.active {
-  background: #dcebdd;
-  font-weight: 700;
+  background:#dcebdd;
+  font-weight:700;
 }
-
 .main {
-  flex: 1;
-  min-width: 0;
-  padding: 30px;
+  flex:1;
+  min-width:0;
+  padding:30px;
 }
-
 .topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 30px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:30px;
 }
-
-h1 {
-  font-size: 27px;
-  margin: 0 0 5px;
+h1 { font-size:27px; margin:0 0 5px; }
+.subtitle { color:var(--muted); font-size:14px; }
+.top-actions { display:flex; gap:9px; flex-wrap:wrap; }
+.primary,.secondary {
+  border-radius:9px;
+  padding:10px 15px;
 }
-
-.subtitle {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.top-actions {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-
 .primary {
-  background: var(--green-dark);
-  color: white;
-  border: 0;
-  border-radius: 9px;
-  padding: 10px 15px;
+  background:var(--dark);
+  color:white;
+  border:0;
 }
-
+.primary:hover { background:#386b49; }
 .secondary {
-  background: white;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 9px;
-  padding: 10px 13px;
+  background:white;
+  border:1px solid var(--border);
+  color:var(--text);
 }
-
-.primary:hover { background: #386b49; }
-.secondary:hover { background: var(--green-light); }
-
+.secondary:hover { background:var(--light); }
 .notice {
-  display: none;
-  background: var(--green-light);
-  color: var(--green-dark);
-  padding: 12px 15px;
-  border-radius: 10px;
-  margin-bottom: 18px;
-  font-size: 13px;
+  display:none;
+  background:var(--light);
+  color:var(--dark);
+  padding:12px 15px;
+  border-radius:10px;
+  margin-bottom:18px;
+  font-size:13px;
 }
-
-.notice.visible { display: block; }
-
+.notice.visible { display:block; }
 .group {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  margin-bottom: 18px;
-  overflow: hidden;
+  background:white;
+  border:1px solid var(--border);
+  border-radius:13px;
+  margin-bottom:18px;
+  overflow:hidden;
 }
-
-.group.dragging,
-.task.dragging { opacity: .4; }
-
 .group-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 15px 17px;
-  background: #fbfdfb;
-  border-bottom: 1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:15px 17px;
+  background:#fbfdfb;
+  border-bottom:1px solid var(--border);
 }
-
-.group-name {
-  font-size: 16px;
-  font-weight: 700;
-  flex: 1;
-}
-
-.group-count {
-  font-size: 12px;
-  color: var(--muted);
-}
-
+.group-name { font-size:16px; font-weight:700; flex:1; }
+.group-count { font-size:12px; color:var(--muted); }
 .icon-button {
-  background: transparent;
-  border: 0;
-  color: var(--muted);
-  padding: 6px;
-  border-radius: 6px;
+  background:transparent;
+  border:0;
+  color:var(--muted);
+  padding:6px;
+  border-radius:6px;
 }
-
-.icon-button:hover { background: var(--green-light); }
-
-.task-list { padding: 5px 15px; }
-
-.task {
-  border-bottom: 1px solid #edf1ed;
-}
-
-.task:last-child { border-bottom: 0; }
-
+.icon-button:hover { background:var(--light); }
+.task-list { padding:5px 15px; }
+.task { border-bottom:1px solid #edf1ed; }
+.task:last-child { border-bottom:0; }
 .task-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:46px;
 }
-
-.task input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--green-dark);
-  flex-shrink: 0;
+.task input[type=checkbox] {
+  width:17px;
+  height:17px;
+  accent-color:var(--dark);
+  flex-shrink:0;
 }
-
-.task-title {
-  flex: 1;
-  font-size: 14px;
-}
-
-.task.completed .task-row {
-  background: #f0f7f0;
-}
-
+.task-title { flex:1; font-size:14px; }
+.task.completed .task-row { background:#f0f7f0; }
 .task.completed .task-title {
-  color: #819184;
-  text-decoration: line-through;
+  color:#819184;
+  text-decoration:line-through;
 }
-
 .task-details {
-  display: none;
-  padding: 5px 12px 15px 29px;
-  color: var(--muted);
-  font-size: 13px;
+  display:none;
+  padding:5px 12px 15px 29px;
+  color:var(--muted);
+  font-size:13px;
 }
-
-.task-details.open { display: block; }
-
-.task-details p { margin: 8px 0; }
-
+.task-details.open { display:block; }
+.task-details p { margin:8px 0; }
+.choice-display {
+  margin:12px 0;
+  padding:12px;
+  border-radius:9px;
+  background:#f7faf7;
+}
+.choice-display label {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin:7px 12px 4px 0;
+}
+.choice-display input { accent-color:var(--dark); }
 .add-task {
-  padding: 11px 16px;
-  border: 0;
-  background: white;
-  color: var(--green-dark);
-  font-size: 13px;
-  width: 100%;
-  text-align: left;
+  padding:11px 16px;
+  border:0;
+  background:white;
+  color:var(--dark);
+  font-size:13px;
+  width:100%;
+  text-align:left;
 }
-
-.add-task:hover { background: #f5faf5; }
-
-.reorder-controls {
-  display: none;
-  gap: 3px;
-}
-
-body.reorder-mode .reorder-controls {
-  display: flex;
-}
-
-body.reorder-mode .drag-handle {
-  display: inline-block;
-}
-
+.add-task:hover { background:#f5faf5; }
+.reorder-controls { display:none; gap:3px; }
+body.reorder-mode .reorder-controls { display:flex; }
 .drag-handle {
-  display: none;
-  cursor: grab;
-  color: var(--green-dark);
-  padding: 4px;
+  display:none;
+  cursor:grab;
+  color:var(--dark);
+  padding:4px;
 }
+body.reorder-mode .drag-handle { display:inline-block; }
+.dragging { opacity:.4; }
+.menu-toggle { display:none; }
 
-.menu-toggle { display: none; }
-
-.empty {
-  padding: 18px;
-  color: var(--muted);
-  font-size: 13px;
+/* Task editor */
+.modal-backdrop {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:20;
+  background:#17231d80;
+  padding:20px;
+  overflow-y:auto;
+  align-items:center;
+  justify-content:center;
 }
+.modal-backdrop.open { display:flex; }
+.editor {
+  width:100%;
+  max-width:540px;
+  background:white;
+  border-radius:16px;
+  padding:24px;
+  box-shadow:0 15px 50px #0002;
+  margin:auto;
+}
+.editor h2 { margin:0 0 6px; font-size:21px; }
+.editor-subtitle {
+  color:var(--muted);
+  font-size:13px;
+  margin-bottom:22px;
+}
+.field { margin-bottom:19px; }
+.field > label,.field-label {
+  display:block;
+  font-size:13px;
+  font-weight:650;
+  margin-bottom:8px;
+}
+.field input[type=text],.field textarea {
+  width:100%;
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:11px;
+  background:#fcfefc;
+  color:var(--text);
+}
+.field textarea {
+  min-height:95px;
+  resize:vertical;
+}
+.field input:focus,.field textarea:focus {
+  outline:2px solid #a8c9ae;
+  border-color:var(--green);
+}
+.helper {
+  font-size:12px;
+  color:var(--muted);
+  margin-top:6px;
+}
+.choice-editor {
+  border:1px solid var(--border);
+  border-radius:11px;
+  padding:14px;
+  background:#fbfdfb;
+}
+.choice-editor .field { margin-bottom:13px; }
+.choice-options {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  margin:12px 0;
+}
+.choice-options label {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:14px;
+}
+.choice-options input { accent-color:var(--dark); }
+.editor-actions {
+  display:flex;
+  justify-content:flex-end;
+  gap:9px;
+  margin-top:24px;
+}
+.toggle-line {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-size:14px;
+  margin-bottom:14px;
+}
+.toggle-line input { accent-color:var(--dark); }
 
-@media (max-width: 700px) {
+@media(max-width:700px) {
   .sidebar {
-    display: none;
-    position: fixed;
-    z-index: 5;
-    inset: 0 auto 0 0;
-    width: 270px;
-    box-shadow: 4px 0 20px #0002;
+    display:none;
+    position:fixed;
+    z-index:10;
+    inset:0 auto 0 0;
+    width:270px;
+    box-shadow:4px 0 20px #0002;
   }
-
-  .sidebar.open { display: block; }
-
-  .main { padding: 18px 13px; }
-
-  .topbar {
-    align-items: flex-start;
-    margin-bottom: 22px;
-  }
-
-  .menu-toggle { display: inline-block; }
-
-  h1 { font-size: 23px; }
-
-  .top-actions { justify-content: flex-end; }
-
-  .group-header { padding: 13px 10px; }
-
-  .task-list { padding: 4px 10px; }
+  .sidebar.open { display:block; }
+  .main { padding:18px 13px; }
+  .topbar { align-items:flex-start; margin-bottom:22px; }
+  .menu-toggle { display:inline-block; }
+  h1 { font-size:23px; }
+  .group-header { padding:13px 10px; }
+  .task-list { padding:4px 10px; }
+  .editor { padding:19px; }
+  .modal-backdrop { padding:10px; }
 }
 </style>
 </head>
 
 <body>
 <div class="app">
-
 <aside class="sidebar" id="sidebar">
   <div class="logo">Daily Notes</div>
-
-  <button class="nav-button active" onclick="showAll()">
-    ◫ &nbsp; All Groups
-  </button>
-
+  <button class="nav-button active" onclick="showAll()">◫ &nbsp; All Groups</button>
   <div class="nav-label">ORGANIZATION</div>
-
-  <button class="nav-button reorder" id="reorderButton"
-    onclick="toggleReorder()">
-    ↕ &nbsp; Reorder Mode
-  </button>
-
-  <button class="nav-button" onclick="addGroup()">
-    + &nbsp; Add Group
-  </button>
-
+  <button class="nav-button reorder" id="reorderButton" onclick="toggleReorder()">↕ &nbsp; Reorder Mode</button>
+  <button class="nav-button" onclick="addGroup()">+ &nbsp; Add Group</button>
   <div class="nav-label">GROUPS</div>
   <div id="groupNavigation"></div>
 </aside>
 
 <main class="main">
-
   <div class="topbar">
     <div>
-      <button class="secondary menu-toggle"
-        onclick="toggleMenu()">☰</button>
+      <button class="secondary menu-toggle" onclick="toggleMenu()">☰</button>
       <h1>My Dashboard</h1>
       <div class="subtitle">Your personal space to stay organized.</div>
     </div>
-
     <div class="top-actions">
       <button class="primary" onclick="addGroup()">+ New Group</button>
     </div>
   </div>
-
   <div class="notice" id="notice">
-    Reorder Mode is active. You can rearrange groups and tasks.
+    Reorder Mode is active. Use the arrows to change the order of groups and tasks.
   </div>
-
   <div id="groups"></div>
-
 </main>
+</div>
+
+<!-- Task editor -->
+<div class="modal-backdrop" id="editorBackdrop"
+  onclick="backdropClick(event)">
+  <section class="editor" role="dialog" aria-modal="true"
+    aria-labelledby="editorHeading">
+    <h2 id="editorHeading">Edit Task</h2>
+    <div class="editor-subtitle">Update your task information.</div>
+
+    <div class="field">
+      <label for="editTitle">Task title</label>
+      <input type="text" id="editTitle" maxlength="200"
+        placeholder="Enter task title">
+    </div>
+
+    <div class="field">
+      <label for="editComments">Comments / Notes</label>
+      <textarea id="editComments"
+        placeholder="Add notes or additional information..."></textarea>
+    </div>
+
+    <div class="field">
+      <label class="toggle-line">
+        <input type="checkbox" id="choiceEnabled"
+          onchange="renderChoiceEditor()">
+        Enable custom multiple-choice field
+      </label>
+
+      <div class="choice-editor" id="choiceEditor" hidden>
+        <div class="field">
+          <label for="choiceLabel">Field label</label>
+          <input type="text" id="choiceLabel" maxlength="80"
+            placeholder="Example: Priority">
+        </div>
+
+        <div class="field">
+          <label for="choiceOptions">Available options</label>
+          <textarea id="choiceOptions"
+            placeholder="High&#10;Medium&#10;Low"></textarea>
+          <div class="helper">
+            Enter one option per line. The first option is not automatically selected.
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Select an answer</span>
+          <div id="choicePreview" class="choice-options">
+            <span class="helper">Enter options above to see your radio buttons.</span>
+          </div>
+          <div class="helper">You can leave the answer blank.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor-actions">
+      <button class="secondary" onclick="closeEditor()">Cancel</button>
+      <button class="primary" onclick="saveEditor()">Save Task</button>
+    </div>
+  </section>
 </div>
 
 <script>
 let groups = [
   {
-    id: 1,
-    name: "Personal",
-    open: true,
-    tasks: [
-      {id: 11, title: "Organize my weekly schedule", done: false,
-       comments: "Keep track of upcoming plans."},
-      {id: 12, title: "Review outstanding tasks", done: false,
-       comments: ""},
-      {id: 13, title: "Complete daily priorities", done: true,
-       comments: "Example completed task."}
+    id:1, name:"Personal", open:true,
+    tasks:[
+      {id:11,title:"Organize my weekly schedule",done:false,
+       comments:"Keep track of upcoming plans."},
+      {id:12,title:"Review outstanding tasks",done:false,
+       comments:""},
+      {id:13,title:"Complete daily priorities",done:true,
+       comments:"Example completed task."}
     ]
   },
   {
-    id: 2,
-    name: "Work",
-    open: true,
-    tasks: [
-      {id: 21, title: "Review project updates", done: false,
-       comments: ""},
-      {id: 22, title: "Prepare upcoming assignments", done: false,
-       comments: ""}
+    id:2,name:"Work",open:true,
+    tasks:[
+      {id:21,title:"Review project updates",done:false,comments:""},
+      {id:22,title:"Prepare upcoming assignments",done:false,comments:""}
     ]
   },
-  {
-    id: 3,
-    name: "Other",
-    open: false,
-    tasks: []
-  }
+  {id:3,name:"Other",open:false,tasks:[]}
 ];
 
-let reorderMode = false;
-let dragged = null;
+let reorderMode=false;
+let dragged=null;
+let editingTaskId=null;
 
-function render() {
-  const container = document.getElementById("groups");
-  container.innerHTML = "";
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
 
-  groups.forEach((group) => {
-    const completed = group.tasks.filter(t => t.done).length;
-    const panel = document.createElement("section");
-    panel.className = "group";
-    panel.id = "group-" + group.id;
-
-    panel.innerHTML = `
-      <div class="group-header">
-        <span class="drag-handle" draggable="true"
-          ondragstart="startDrag(event,'group',${group.id})"
-          ondragend="endDrag()">⠿</span>
-        <button class="icon-button"
-          onclick="toggleGroup(${group.id})">
-          ${group.open ? "⌄" : "›"}
-        </button>
-        <span class="group-name">${escapeHTML(group.name)}</span>
-        <span class="group-count">${completed}/${group.tasks.length}</span>
-        <div class="reorder-controls">
-          <button class="icon-button"
-            onclick="moveGroup(${group.id},-1)">↑</button>
-          <button class="icon-button"
-            onclick="moveGroup(${group.id},1)">↓</button>
-        </div>
-      </div>
-      ${group.open ? `
-        <div class="task-list" data-group="${group.id}"
-          ondragover="allowDrop(event)"
-          ondrop="dropTask(event,${group.id})">
-          ${group.tasks.map(taskHTML).join("")}
-        </div>
-        <button class="add-task"
-          onclick="addTask(${group.id})">+ Add Task</button>
-      ` : ""}
-    `;
-
-    panel.ondragover = (e) => {
-      if (reorderMode && dragged?.type === "group") {
-        e.preventDefault();
-      }
-    };
-
-    panel.ondrop = (e) => {
-      if (reorderMode && dragged?.type === "group") {
-        e.preventDefault();
-        moveGroupByDrop(dragged.id, group.id);
-      }
-    };
-
-    container.appendChild(panel);
-  });
-
-  document.getElementById("groupNavigation").innerHTML =
-    groups.map(g => `
-      <button class="nav-button"
-        onclick="goToGroup(${g.id})">
-        ◦ &nbsp; ${escapeHTML(g.name)}
-      </button>
-    `).join("");
+function findTask(id) {
+  for(const group of groups) {
+    const task=group.tasks.find(t=>t.id===id);
+    if(task) return task;
+  }
+  return null;
 }
 
 function taskHTML(task) {
+  const hasChoice=task.choiceEnabled &&
+    task.choiceLabel && task.choiceOptions?.length;
+
+  const choiceDisplay=hasChoice ? `
+    <div class="choice-display">
+      <strong>${escapeHTML(task.choiceLabel)}</strong>
+      <div>
+        ${task.choiceOptions.map((option,i)=>`
+          <label>
+            <input type="radio" name="choice-${task.id}"
+              ${task.choiceSelection===option?"checked":""}
+              onchange="selectChoice(${task.id},${i})">
+            ${escapeHTML(option)}
+          </label>
+        `).join("")}
+      </div>
+    </div>
+  ` : "";
+
   return `
-    <div class="task ${task.done ? "completed" : ""}"
+    <div class="task ${task.done?"completed":""}"
       id="task-${task.id}"
       draggable="${reorderMode}"
       ondragstart="startDrag(event,'task',${task.id})"
@@ -466,15 +471,13 @@ function taskHTML(task) {
 
       <div class="task-row">
         <span class="drag-handle">⠿</span>
-        <input type="checkbox" ${task.done ? "checked" : ""}
+        <input type="checkbox" ${task.done?"checked":""}
           onchange="toggleTask(${task.id})">
         <span class="task-title">${escapeHTML(task.title)}</span>
 
         <div class="reorder-controls">
-          <button class="icon-button"
-            onclick="moveTask(${task.id},-1)">↑</button>
-          <button class="icon-button"
-            onclick="moveTask(${task.id},1)">↓</button>
+          <button class="icon-button" onclick="moveTask(${task.id},-1)">↑</button>
+          <button class="icon-button" onclick="moveTask(${task.id},1)">↓</button>
         </div>
 
         <button class="icon-button"
@@ -484,189 +487,321 @@ function taskHTML(task) {
       <div class="task-details" id="details-${task.id}">
         <p><strong>Comments / Notes</strong></p>
         <p>${escapeHTML(task.comments || "No comments yet.")}</p>
-        <p><strong>Custom options</strong></p>
-        <p>Custom multiple-choice fields will be added in a later stage.</p>
-        <button class="secondary"
-          onclick="editTask(${task.id})">Edit Task</button>
+        ${choiceDisplay}
+        <button class="secondary" onclick="openEditor(${task.id})">Edit Task</button>
       </div>
     </div>
   `;
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
-  })[c]);
+function render() {
+  const container=document.getElementById("groups");
+  container.innerHTML="";
+
+  groups.forEach(group=>{
+    const completed=group.tasks.filter(t=>t.done).length;
+    const panel=document.createElement("section");
+    panel.className="group";
+    panel.id="group-"+group.id;
+
+    panel.innerHTML=`
+      <div class="group-header">
+        <span class="drag-handle" draggable="true"
+          ondragstart="startDrag(event,'group',${group.id})"
+          ondragend="endDrag()">⠿</span>
+        <button class="icon-button" onclick="toggleGroup(${group.id})">
+          ${group.open?"⌄":"›"}
+        </button>
+        <span class="group-name">${escapeHTML(group.name)}</span>
+        <span class="group-count">${completed}/${group.tasks.length}</span>
+        <div class="reorder-controls">
+          <button class="icon-button" onclick="moveGroup(${group.id},-1)">↑</button>
+          <button class="icon-button" onclick="moveGroup(${group.id},1)">↓</button>
+        </div>
+      </div>
+      ${group.open?`
+        <div class="task-list" data-group="${group.id}"
+          ondragover="allowDrop(event)"
+          ondrop="dropTask(event,${group.id})">
+          ${group.tasks.map(taskHTML).join("")}
+        </div>
+        <button class="add-task" onclick="addTask(${group.id})">+ Add Task</button>
+      `:""}
+    `;
+
+    panel.ondragover=e=>{
+      if(reorderMode && dragged?.type==="group") e.preventDefault();
+    };
+    panel.ondrop=e=>{
+      if(reorderMode && dragged?.type==="group") {
+        e.preventDefault();
+        moveGroupByDrop(dragged.id,group.id);
+      }
+    };
+    container.appendChild(panel);
+  });
+
+  document.getElementById("groupNavigation").innerHTML=
+    groups.map(g=>`
+      <button class="nav-button" onclick="goToGroup(${g.id})">
+        ◦ &nbsp; ${escapeHTML(g.name)}
+      </button>
+    `).join("");
 }
 
 function toggleGroup(id) {
-  const group = groups.find(g => g.id === id);
-  group.open = !group.open;
+  const group=groups.find(g=>g.id===id);
+  group.open=!group.open;
   render();
 }
 
 function toggleTask(id) {
-  for (const group of groups) {
-    const task = group.tasks.find(t => t.id === id);
-    if (task) task.done = !task.done;
-  }
+  const task=findTask(id);
+  if(task) task.done=!task.done;
   render();
 }
 
+function selectChoice(id,index) {
+  const task=findTask(id);
+  if(!task || !task.choiceOptions?.[index]) return;
+  task.choiceSelection=task.choiceOptions[index];
+  render();
+  const details=document.getElementById("details-"+id);
+  if(details) details.classList.add("open");
+}
+
 function toggleDetails(id) {
-  const el = document.getElementById("details-" + id);
-  el.classList.toggle("open");
+  document.getElementById("details-"+id).classList.toggle("open");
 }
 
 function addGroup() {
-  const name = prompt("Enter a name for your new group:");
-  if (!name?.trim()) return;
+  const name=prompt("Enter a name for your new group:");
+  if(!name?.trim()) return;
   groups.push({
-    id: Date.now(), name: name.trim(),
-    open: true, tasks: []
+    id:Date.now(),name:name.trim(),open:true,tasks:[]
   });
   render();
 }
 
 function addTask(groupId) {
-  const title = prompt("Enter your new task:");
-  if (!title?.trim()) return;
-  const group = groups.find(g => g.id === groupId);
+  const title=prompt("Enter your new task:");
+  if(!title?.trim()) return;
+  const group=groups.find(g=>g.id===groupId);
+  const id=Date.now();
   group.tasks.push({
-    id: Date.now(), title: title.trim(),
-    done: false, comments: ""
+    id,title:title.trim(),done:false,comments:""
   });
+  render();
+  openEditor(id);
+}
+
+function openEditor(id) {
+  const task=findTask(id);
+  if(!task) return;
+  editingTaskId=id;
+
+  document.getElementById("editTitle").value=task.title;
+  document.getElementById("editComments").value=task.comments||"";
+  document.getElementById("choiceEnabled").checked=!!task.choiceEnabled;
+  document.getElementById("choiceLabel").value=task.choiceLabel||"";
+  document.getElementById("choiceOptions").value=
+    (task.choiceOptions||[]).join("\n");
+
+  renderChoiceEditor();
+  document.getElementById("editorBackdrop").classList.add("open");
+}
+
+function renderChoiceEditor() {
+  const enabled=document.getElementById("choiceEnabled").checked;
+  const editor=document.getElementById("choiceEditor");
+  editor.hidden=!enabled;
+
+  const options=document.getElementById("choiceOptions")
+    .value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const task=findTask(editingTaskId);
+  const current=task?.choiceSelection||"";
+
+  const preview=document.getElementById("choicePreview");
+
+  if(!enabled || options.length===0) {
+    preview.innerHTML='<span class="helper">Enter options above to see your radio buttons.</span>';
+    return;
+  }
+
+  preview.innerHTML=options.map((option,i)=>`
+    <label>
+      <input type="radio" name="editorChoice"
+        value="${i}" ${option===current?"checked":""}>
+      ${escapeHTML(option)}
+    </label>
+  `).join("");
+}
+
+function saveEditor() {
+  const task=findTask(editingTaskId);
+  if(!task) return;
+
+  const title=document.getElementById("editTitle").value.trim();
+  if(!title) {
+    alert("Please enter a task title.");
+    return;
+  }
+
+  task.title=title;
+  task.comments=document.getElementById("editComments").value;
+  task.choiceEnabled=document.getElementById("choiceEnabled").checked;
+
+  if(task.choiceEnabled) {
+    task.choiceLabel=document.getElementById("choiceLabel").value.trim();
+    task.choiceOptions=document.getElementById("choiceOptions")
+      .value.split("\n").map(x=>x.trim()).filter(Boolean);
+
+    const selected=document.querySelector('input[name="editorChoice"]:checked');
+    const previousSelection=task.choiceSelection;
+
+    if(selected) {
+      task.choiceSelection=task.choiceOptions[Number(selected.value)]||"";
+    } else if(!task.choiceOptions.includes(previousSelection)) {
+      task.choiceSelection="";
+    }
+  } else {
+    task.choiceLabel="";
+    task.choiceOptions=[];
+    task.choiceSelection="";
+  }
+
+  closeEditor();
   render();
 }
 
-function editTask(id) {
-  for (const group of groups) {
-    const task = group.tasks.find(t => t.id === id);
-    if (task) {
-      const title = prompt("Task title:", task.title);
-      if (title?.trim()) task.title = title.trim();
-      const comments = prompt("Comments / Notes:", task.comments);
-      if (comments !== null) task.comments = comments;
-      render();
-      return;
-    }
-  }
+function closeEditor() {
+  document.getElementById("editorBackdrop").classList.remove("open");
+  editingTaskId=null;
+}
+
+function backdropClick(event) {
+  if(event.target.id==="editorBackdrop") closeEditor();
 }
 
 function toggleReorder() {
-  reorderMode = !reorderMode;
-  document.body.classList.toggle("reorder-mode", reorderMode);
-  document.getElementById("reorderButton").classList.toggle("active", reorderMode);
-  document.getElementById("notice").classList.toggle("visible", reorderMode);
+  reorderMode=!reorderMode;
+  document.body.classList.toggle("reorder-mode",reorderMode);
+  document.getElementById("reorderButton").classList.toggle("active",reorderMode);
+  document.getElementById("notice").classList.toggle("visible",reorderMode);
   render();
 }
 
-function moveGroup(id, direction) {
-  const index = groups.findIndex(g => g.id === id);
-  const next = index + direction;
-  if (next < 0 || next >= groups.length) return;
-  [groups[index], groups[next]] = [groups[next], groups[index]];
+function moveGroup(id,direction) {
+  const index=groups.findIndex(g=>g.id===id);
+  const next=index+direction;
+  if(next<0 || next>=groups.length) return;
+  [groups[index],groups[next]]=[groups[next],groups[index]];
   render();
 }
 
-function moveTask(id, direction) {
-  for (const group of groups) {
-    const index = group.tasks.findIndex(t => t.id === id);
-    if (index < 0) continue;
-    const next = index + direction;
-    if (next < 0 || next >= group.tasks.length) return;
-    [group.tasks[index], group.tasks[next]] =
-      [group.tasks[next], group.tasks[index]];
+function moveTask(id,direction) {
+  for(const group of groups) {
+    const index=group.tasks.findIndex(t=>t.id===id);
+    if(index<0) continue;
+    const next=index+direction;
+    if(next<0 || next>=group.tasks.length) return;
+    [group.tasks[index],group.tasks[next]]=
+      [group.tasks[next],group.tasks[index]];
     render();
     return;
   }
 }
 
-function startDrag(event, type, id) {
-  if (!reorderMode) {
+function startDrag(event,type,id) {
+  if(!reorderMode) {
     event.preventDefault();
     return;
   }
-  dragged = {type, id};
-  event.dataTransfer.setData("text/plain", String(id));
-  event.dataTransfer.effectAllowed = "move";
+  dragged={type,id};
+  event.dataTransfer.setData("text/plain",String(id));
+  event.dataTransfer.effectAllowed="move";
   event.currentTarget.classList.add("dragging");
 }
 
 function endDrag() {
-  dragged = null;
-  document.querySelectorAll(".dragging").forEach(el =>
+  dragged=null;
+  document.querySelectorAll(".dragging").forEach(el=>
     el.classList.remove("dragging"));
 }
 
 function allowDrop(event) {
-  if (reorderMode && dragged?.type === "task") {
-    event.preventDefault();
-  }
+  if(reorderMode && dragged?.type==="task") event.preventDefault();
 }
 
-function dropTask(event, groupId) {
-  if (!reorderMode || dragged?.type !== "task") return;
+function dropTask(event,groupId) {
+  if(!reorderMode || dragged?.type!=="task") return;
   event.preventDefault();
-  const source = groups.find(g =>
-    g.tasks.some(t => t.id === dragged.id));
-  const target = groups.find(g => g.id === groupId);
-  if (!source || !target) return;
-  const index = source.tasks.findIndex(t => t.id === dragged.id);
-  const [task] = source.tasks.splice(index, 1);
+
+  const source=groups.find(g=>g.tasks.some(t=>t.id===dragged.id));
+  const target=groups.find(g=>g.id===groupId);
+  if(!source || !target) return;
+
+  const index=source.tasks.findIndex(t=>t.id===dragged.id);
+  const [task]=source.tasks.splice(index,1);
   target.tasks.push(task);
   endDrag();
   render();
 }
 
-function dropTaskOnTask(event, targetId) {
-  if (!reorderMode || dragged?.type !== "task") return;
+function dropTaskOnTask(event,targetId) {
+  if(!reorderMode || dragged?.type!=="task") return;
   event.preventDefault();
   event.stopPropagation();
 
-  for (const group of groups) {
-    const sourceIndex = group.tasks.findIndex(t => t.id === dragged.id);
-    const targetIndex = group.tasks.findIndex(t => t.id === targetId);
-    if (sourceIndex < 0 || targetIndex < 0) continue;
-    const [task] = group.tasks.splice(sourceIndex, 1);
-    const newIndex = group.tasks.findIndex(t => t.id === targetId);
-    group.tasks.splice(newIndex, 0, task);
-    endDrag();
-    render();
-    return;
-  }
+  const source=groups.find(g=>g.tasks.some(t=>t.id===dragged.id));
+  const target=groups.find(g=>g.tasks.some(t=>t.id===targetId));
+  if(!source || !target) return;
+
+  const index=source.tasks.findIndex(t=>t.id===dragged.id);
+  const [task]=source.tasks.splice(index,1);
+  const newIndex=target.tasks.findIndex(t=>t.id===targetId);
+  target.tasks.splice(newIndex,0,task);
+  endDrag();
+  render();
 }
 
-function moveGroupByDrop(sourceId, targetId) {
-  if (!reorderMode || sourceId === targetId) return;
-  const from = groups.findIndex(g => g.id === sourceId);
-  const to = groups.findIndex(g => g.id === targetId);
-  const [item] = groups.splice(from, 1);
-  groups.splice(to, 0, item);
+function moveGroupByDrop(sourceId,targetId) {
+  if(!reorderMode || sourceId===targetId) return;
+  const from=groups.findIndex(g=>g.id===sourceId);
+  const to=groups.findIndex(g=>g.id===targetId);
+  const [item]=groups.splice(from,1);
+  groups.splice(to,0,item);
   endDrag();
   render();
 }
 
 function showAll() {
-  groups.forEach(g => g.open = true);
+  groups.forEach(g=>g.open=true);
   render();
 }
 
 function goToGroup(id) {
-  const group = groups.find(g => g.id === id);
-  group.open = true;
+  const group=groups.find(g=>g.id===id);
+  group.open=true;
   render();
-  document.getElementById("group-" + id)
-    .scrollIntoView({behavior:"smooth", block:"start"});
-  if (window.innerWidth <= 700) toggleMenu();
+  document.getElementById("group-"+id)
+    .scrollIntoView({behavior:"smooth",block:"start"});
+  if(window.innerWidth<=700) toggleMenu();
 }
 
 function toggleMenu() {
   document.getElementById("sidebar").classList.toggle("open");
 }
 
+document.getElementById("choiceOptions").addEventListener("input",renderChoiceEditor);
+document.getElementById("choiceLabel").addEventListener("input",renderChoiceEditor);
+
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape") closeEditor();
+});
+
 render();
 </script>
 </body>
 </html>
+
