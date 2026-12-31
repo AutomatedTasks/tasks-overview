@@ -1221,6 +1221,308 @@ document.querySelector(".top-actions").appendChild(dnLockButton);
 // when Safari backgrounds the page or the browser tab changes.
 dnCheckSession();
 
+
+/* ==========================================
+   DAILY NOTES: DATE TRACKING + SCORING V1
+   ========================================== */
+let dnSelectedDate = new Date().toLocaleDateString("en-CA");
+let dnDailyRecords = {};
+let dnCurrentPage = "tasks";
+let dnLegacySave = dnSave;
+let dnLegacyUnlock = dnUnlockData;
+
+function dnDateKey(date) {
+  const d = new Date(date + "T12:00:00");
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function dnRecordFor(date, taskId) {
+  if (!dnDailyRecords[date]) dnDailyRecords[date] = {};
+  if (!dnDailyRecords[date][taskId]) dnDailyRecords[date][taskId] = {done:false,choiceSelection:""};
+  return dnDailyRecords[date][taskId];
+}
+function dnTaskRecord(task) {
+  const record = dnDailyRecords[dnSelectedDate]?.[task.id];
+  if (record) return record;
+  return {done:!!task.done,choiceSelection:task.choiceSelection||""};
+}
+function dnAllTasks() {
+  return groups.flatMap(g=>g.tasks);
+}
+function dnPeriodStart(periodDays) {
+  const end = new Date(dnDateKey(new Date().toLocaleDateString("en-CA"))+"T12:00:00");
+  end.setDate(end.getDate()-periodDays+1);
+  return dnDateKey(dnDateKey(end));
+}
+function dnDateAdd(key, days) {
+  const d = new Date(key+"T12:00:00");
+  d.setDate(d.getDate()+days);
+  return dnDateKey(d);
+}
+function dnTaskSettings(task) {
+  if (!task.scoring) task.scoring = {enabled:false,mode:"fixed",points:1,frequency:"daily",intervalDays:7,required:1,partial:"proportional",missedPenalty:0,extra:false,choiceMode:"add"};
+  return task.scoring;
+}
+function dnGroupSettings(group) {
+  if (!group.scoring) group.scoring = {periodDays:28,weight:0,target:28};
+  return group.scoring;
+}
+function dnSafeNumber(value, fallback=0) {
+  const n=Number(value);
+  return Number.isFinite(n)?n:fallback;
+}
+function dnTaskBlockScore(task, group, start, end) {
+  const s=dnTaskSettings(task);
+  if (!s.enabled) return 0;
+  const points=dnSafeNumber(s.points,0);
+  const dates=[];
+  for(let d=start;d<=end;d=dnDateAdd(d,1)) dates.push(d);
+  const doneDates=dates.filter(d=>dnDailyRecords[d]?.[task.id]?.done);
+  if(s.frequency==="none") return doneDates.length*points;
+  if(s.mode==="per") {
+    return doneDates.length*points;
+  }
+  let blocks=[];
+  const step=s.frequency==="daily"?1:s.frequency==="every2"?2:s.frequency==="weekly"?7:s.frequency==="14"?14:s.frequency==="28"?28:Math.max(1,dnSafeNumber(s.intervalDays,7));
+  if(s.frequency==="weekly" || s.frequency==="14" || s.frequency==="28" || s.frequency==="custom") {
+    for(let d=start;d<=end;d=dnDateAdd(d,step)) {
+      const blockEnd=dnDateAdd(d,step-1);
+      if(blockEnd>end) break;
+      blocks.push({start:d,end:blockEnd});
+    }
+  } else if(s.frequency==="every2") {
+    for(let d=start;d<=end;d=dnDateAdd(d,2)) {
+      const blockEnd=dnDateAdd(d,1);
+      if(blockEnd>end) break;
+      blocks.push({start:d,end:blockEnd});
+    }
+  } else {
+    blocks=dates.map(d=>({start:d,end:d}));
+  }
+  let total=0;
+  for(const block of blocks) {
+    const completed=dates.filter(d=>d>=block.start&&d<=block.end&&dnDailyRecords[d]?.[task.id]?.done);
+    const count=completed.length;
+    const required=Math.max(1,dnSafeNumber(s.required,1));
+    const met=count>=required;
+    if(s.partial==="all") {
+      if(met) total+=points;
+      else total+=dnSafeNumber(s.missedPenalty,0);
+    } else {
+      total+=points*Math.min(1,count/required);
+      if(!met) total+=dnSafeNumber(s.missedPenalty,0);
+    }
+  }
+  return total;
+}
+function dnGroupScore(group) {
+  const gs=dnGroupSettings(group);
+  const end=dnDateKey(new Date().toLocaleDateString("en-CA"));
+  const start=dnDateAdd(end,-Math.max(1,gs.periodDays||28)+1);
+  let points=0;
+  let eligible=0;
+  group.tasks.forEach(task=>{
+    const s=dnTaskSettings(task);
+    if(!s.enabled) return;
+    eligible++;
+    points+=dnTaskBlockScore(task,group,start,end);
+    const choice=dnDailyRecords[end]?.[task.id]?.choiceSelection;
+    if(choice && task.choiceEnabled && Array.isArray(task.choiceOptions)) {
+      const idx=task.choiceOptions.indexOf(choice);
+      const cp=task.choicePoints?.[idx];
+      if(Number.isFinite(Number(cp))) points += Number(cp);
+    }
+  });
+  const target=Math.max(1,dnSafeNumber(gs.target,28));
+  return {points:Math.max(0,points),percent:eligible?Math.max(0,Math.min(100,Math.max(0,points)/target*100)):null,eligible};
+}
+function dnRenderDateBar() {
+  let bar=document.getElementById("dnDateBar");
+  if(!bar) {
+    bar=document.createElement("div");
+    bar.id="dnDateBar";
+    bar.style.cssText="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 18px";
+    const top=document.querySelector(".topbar");
+    top.insertAdjacentElement("afterend",bar);
+  }
+  bar.innerHTML='<label for="dnSelectedDate" style="font-weight:650;font-size:13px">Viewing date</label><input id="dnSelectedDate" type="date" value="'+dnSelectedDate+'" style="padding:9px;border:1px solid var(--border);border-radius:8px;background:white;color:var(--text)"><button class="secondary" onclick="dnGoToday()">Today</button><button class="secondary" onclick="dnShowPage(\\'scoring\\')">Scoring</button>';
+  document.getElementById("dnSelectedDate").onchange=e=>{
+    dnSelectedDate=e.target.value||dnDateKey(new Date().toLocaleDateString("en-CA"));
+    render();
+  };
+}
+function dnGoToday() {
+  dnSelectedDate=dnDateKey(new Date().toLocaleDateString("en-CA"));
+  dnShowPage("tasks");
+}
+function dnShowPage(page) {
+  dnCurrentPage=page;
+  render();
+}
+function dnRenderScoring() {
+  const active=groups.map(g=>({group:g,result:dnGroupScore(g)})).filter(x=>x.result.percent!==null);
+  const totalWeight=active.reduce((sum,x)=>sum+Math.max(0,dnSafeNumber(dnGroupSettings(x.group).weight,0)),0);
+  const overall=totalWeight?active.reduce((sum,x)=>sum+x.result.percent*(Math.max(0,dnSafeNumber(dnGroupSettings(x.group).weight,0))/totalWeight),0):0;
+  const host=document.getElementById("groups");
+  host.innerHTML='<section class="group" style="padding:20px"><h2 style="margin:0 0 6px">Overall score</h2><div style="font-size:36px;font-weight:750;color:var(--dark)">'+overall.toFixed(1)+'%</div><div class="subtitle">Current rolling group scores</div></section>'+
+    groups.map(g=>{
+      const r=dnGroupScore(g),s=dnGroupSettings(g);
+      return '<section class="group" style="padding:16px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="flex:1">'+escapeHTML(g.name)+'</strong><strong>'+(r.percent===null?"Not included":r.percent.toFixed(1)+"%")+'</strong></div><p class="subtitle">'+r.points.toFixed(2)+' points · '+(r.eligible?"Scoring tasks: "+r.eligible:"No scoring-eligible tasks")+'</p><div class="field"><label>Group weight (%)</label><input type="number" min="0" max="100" step="1" value="'+s.weight+'" onchange="dnUpdateGroupSetting('+g.id+',\\'weight\\',this.value)" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px"></div><div class="field"><label>Rolling period</label><select onchange="dnUpdateGroupPeriod('+g.id+',this.value)" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px"><option value="28" '+(s.periodDays===28?"selected":"")+'>28 days</option><option value="56" '+(s.periodDays===56?"selected":"")+'>56 days</option></select></div><div class="field"><label>Points needed for 100%</label><input type="number" min="1" step="0.5" value="'+s.target+'" onchange="dnUpdateGroupSetting('+g.id+',\\'target\\',this.value)" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px"></div><details><summary>Task scoring breakdown</summary>'+g.tasks.map(t=>{const ts=dnTaskSettings(t);return '<p>'+escapeHTML(t.title)+': '+(ts.enabled?dnTaskBlockScore(t,g,dnDateAdd(dnDateKey(new Date().toLocaleDateString("en-CA")),-s.periodDays+1),dnDateKey(new Date().toLocaleDateString("en-CA"))).toFixed(2)+' points':"Not included")+'</p>';}).join("")+'</details></section>';
+    }).join("");
+}
+function dnUpdateGroupSetting(id,key,value) {
+  const g=groups.find(x=>x.id===id); if(!g)return;
+  dnGroupSettings(g)[key]=dnSafeNumber(value,0);
+  render();
+}
+function dnUpdateGroupPeriod(id,value) {
+  const g=groups.find(x=>x.id===id);if(!g)return;
+  const s=dnGroupSettings(g),next=Number(value);
+  if(next!==s.periodDays){s.target=dnSafeNumber(s.target,28)*(next/s.periodDays);s.periodDays=next;}
+  render();
+}
+function dnEditScoring(taskId) {
+  const t=findTask(taskId);if(!t)return;
+  const s=dnTaskSettings(t);
+  const enabled=confirm("Include this task in scoring? Choose OK for yes or Cancel for no.");
+  s.enabled=enabled;
+  if(enabled) {
+    const mode=prompt("Scoring method: enter fixed or per",s.mode||"fixed");
+    if(mode!==null)s.mode=mode.toLowerCase()==="per"?"per":"fixed";
+    const pts=prompt("Points earned (or deducted) for this task:",String(s.points??1));
+    if(pts!==null)s.points=dnSafeNumber(pts,1);
+    const frequency=prompt("Frequency: daily, every2, weekly, 14, 28, custom, or none",s.frequency||"daily");
+    if(frequency!==null)s.frequency=["daily","every2","weekly","14","28","custom","none"].includes(frequency.toLowerCase())?frequency.toLowerCase():"daily";
+    if(s.frequency==="custom"){const n=prompt("Custom interval in days:",String(s.intervalDays||5));if(n!==null)s.intervalDays=Math.max(1,Math.floor(dnSafeNumber(n,5)));}
+    const required=prompt("Required completions per scoring block:",String(s.required||1));
+    if(required!==null)s.required=Math.max(1,Math.floor(dnSafeNumber(required,1)));
+    const partial=prompt("Partial credit: enter proportional or all",s.partial||"proportional");
+    if(partial!==null)s.partial=partial.toLowerCase()==="all"?"all":"proportional";
+    const penalty=prompt("Points deducted when requirement is missed (0 or negative):",String(s.missedPenalty||0));
+    if(penalty!==null)s.missedPenalty=dnSafeNumber(penalty,0);
+    const choiceMode=prompt("Multiple-choice points: enter add or replace",s.choiceMode||"add");
+    if(choiceMode!==null)s.choiceMode=choiceMode.toLowerCase()==="replace"?"replace":"add";
+  }
+  render();
+}
+function dnOpenTaskEditor(id) {
+  const t=findTask(id);if(!t)return;
+  openEditor(id);
+  const editor=document.querySelector(".editor");
+  let panel=document.getElementById("dnTaskScoringEditor");
+  if(!panel){panel=document.createElement("div");panel.id="dnTaskScoringEditor";panel.className="field";editor.querySelector(".editor-actions").before(panel);}
+  const s=dnTaskSettings(t);
+  panel.innerHTML='<label class="toggle-line"><input type="checkbox" id="dnScoreEnabled" '+(s.enabled?"checked":"")+'> Include this task in scoring</label><div id="dnScoreFields"><div class="field"><label>Scoring method</label><select id="dnScoreMode"><option value="fixed">Fixed points for frequency</option><option value="per">Points per completion</option></select></div><div class="field"><label>Points (positive or negative)</label><input id="dnScorePoints" type="number" step="0.1"></div><div class="field"><label>Frequency</label><select id="dnScoreFrequency"><option value="daily">Daily</option><option value="every2">Every other day</option><option value="weekly">Weekly</option><option value="14">Every 14 days</option><option value="28">Every 28 days</option><option value="custom">Custom interval</option><option value="none">No required frequency</option></select></div><div class="field"><label>Required completions per block</label><input id="dnScoreRequired" type="number" min="1" step="1"></div><div class="field"><label>Custom interval (days)</label><input id="dnScoreInterval" type="number" min="1" step="1"></div><div class="field"><label>Partial completion</label><select id="dnScorePartial"><option value="proportional">Proportional</option><option value="all">All or nothing</option></select></div><div class="field"><label>Missed requirement deduction</label><input id="dnScorePenalty" type="number" step="0.1"></div><div class="field"><label>Multiple-choice points</label><select id="dnChoiceMode"><option value="add">Add to task points</option><option value="replace">Replace task points</option></select></div></div>';
+  document.getElementById("dnScoreMode").value=s.mode;
+  document.getElementById("dnScorePoints").value=s.points;
+  document.getElementById("dnScoreFrequency").value=s.frequency;
+  document.getElementById("dnScoreRequired").value=s.required;
+  document.getElementById("dnScoreInterval").value=s.intervalDays;
+  document.getElementById("dnScorePartial").value=s.partial;
+  document.getElementById("dnScorePenalty").value=s.missedPenalty;
+  document.getElementById("dnChoiceMode").value=s.choiceMode;
+  document.getElementById("dnScoreEnabled").onchange=e=>document.getElementById("dnScoreFields").style.display=e.target.checked?"block":"none";
+  document.getElementById("dnScoreFields").style.display=s.enabled?"block":"none";
+  const oldSave=saveEditor;
+  saveEditor=function(){
+    oldSave();
+    const enabled=document.getElementById("dnScoreEnabled")?.checked;
+    if(enabled!==undefined){
+      const x=dnTaskSettings(t);
+      x.enabled=enabled;x.mode=document.getElementById("dnScoreMode").value;x.points=dnSafeNumber(document.getElementById("dnScorePoints").value,0);x.frequency=document.getElementById("dnScoreFrequency").value;x.required=Math.max(1,dnSafeNumber(document.getElementById("dnScoreRequired").value,1));x.intervalDays=Math.max(1,dnSafeNumber(document.getElementById("dnScoreInterval").value,7));x.partial=document.getElementById("dnScorePartial").value;x.missedPenalty=dnSafeNumber(document.getElementById("dnScorePenalty").value,0);x.choiceMode=document.getElementById("dnChoiceMode").value;
+    }
+    saveEditor=oldSave;render();
+  };
+}
+function dnEnhancedTaskHTML(task) {
+  const rec=dnTaskRecord(task);
+  const hasChoice=task.choiceEnabled&&task.choiceLabel&&task.choiceOptions?.length;
+  const choice=hasChoice?'<div class="choice-display"><strong>'+escapeHTML(task.choiceLabel)+'</strong><div>'+task.choiceOptions.map((o,i)=>'<label><input type="radio" name="dn-choice-'+task.id+'" '+(rec.choiceSelection===o?"checked":"")+' onchange="dnSelectChoice('+task.id+','+i+')">'+escapeHTML(o)+'</label>').join("")+'</div></div>':"";
+  const s=dnTaskSettings(task);
+  return '<div class="task '+(rec.done?"completed":"")+'" id="task-'+task.id+'"><div class="task-row"><input type="checkbox" '+(rec.done?"checked":"")+' onchange="dnToggleTask('+task.id+')"><span class="task-title">'+escapeHTML(task.title)+'</span><button class="icon-button" onclick="document.getElementById(\\'details-'+task.id+'\\').classList.toggle(\\'open\\')">⌄</button></div><div class="task-details" id="details-'+task.id+'"><p><strong>Comments / Notes</strong></p><p>'+escapeHTML(task.comments||"No comments yet.")+'</p>'+(s.enabled?'<p class="helper">Scoring: '+escapeHTML(s.frequency)+' · '+s.points+' points · '+(s.mode==="per"?"per completion":"frequency based")+'</p>':"")+choice+'<button class="secondary" onclick="dnOpenTaskEditor('+task.id+')">Edit Task & Scoring</button></div></div>';
+}
+function dnToggleTask(id) {
+  const t=findTask(id);if(!t)return;
+  const r=dnRecordFor(dnSelectedDate,id);r.done=!r.done;
+  t.done=r.done;
+  render();
+}
+function dnSelectChoice(id,index) {
+  const t=findTask(id);if(!t||!t.choiceOptions?.[index])return;
+  const r=dnRecordFor(dnSelectedDate,id);r.choiceSelection=t.choiceOptions[index];r.done=true;
+  t.choiceSelection=r.choiceSelection;t.done=true;render();
+  const d=document.getElementById("details-"+id);if(d)d.classList.add("open");
+}
+function dnRenderTasks() {
+  const host=document.getElementById("groups");
+  host.innerHTML=groups.map(g=>{
+    const count=g.tasks.filter(t=>dnTaskRecord(t).done).length;
+    return '<section class="group" id="group-'+g.id+'"><div class="group-header"><button class="icon-button" onclick="dnToggleGroup('+g.id+')">'+(g.open?"⌄":"›")+'</button><span class="group-name">'+escapeHTML(g.name)+'</span><span class="group-count">'+count+'/'+g.tasks.length+'</span></div>'+(g.open?'<div class="task-list">'+g.tasks.map(dnEnhancedTaskHTML).join("")+'</div><button class="add-task" onclick="addTask('+g.id+')">+ Add Task</button>':"")+'</section>';
+  }).join("");
+}
+function dnToggleGroup(id){const g=groups.find(x=>x.id===id);if(g){g.open=!g.open;render();}}
+const dnBaseAddTask=addTask;
+function dnEnhancedAddTask(groupId){
+  const title=prompt("Enter your new task:");
+  if(!title?.trim())return;
+  const g=groups.find(x=>x.id===groupId);if(!g)return;
+  const id=Date.now();
+  g.tasks.push({id,title:title.trim(),done:false,comments:"",scoring:{enabled:false,mode:"fixed",points:1,frequency:"daily",intervalDays:7,required:1,partial:"proportional",missedPenalty:0,extra:false,choiceMode:"add"}});
+  dnRecordFor(dnSelectedDate,id);
+  render();dnOpenTaskEditor(id);
+}
+addTask=dnEnhancedAddTask;
+function render() {
+  dnRenderDateBar();
+  document.querySelector("h1").textContent=dnCurrentPage==="scoring"?"Scoring":"My Dashboard";
+  document.querySelector(".subtitle").textContent=dnCurrentPage==="scoring"?"Your current rolling scores.":"Your personal space to stay organized.";
+  document.querySelector(".top-actions .primary").style.display=dnCurrentPage==="scoring"?"none":"";
+  if(dnCurrentPage==="scoring")dnRenderScoring();else dnRenderTasks();
+  if(typeof dnScheduleSave==="function")dnScheduleSave();
+}
+const dnOriginalUnlock=dnUnlockData;
+dnUnlockData=async function(replaceTestRecord=false){
+  const password=dn("dnEncryptionPassword").value;
+  if(password.length<12){dnStatus("Please enter an encryption password of at least 12 characters.");return;}
+  dnStatus("Checking your encrypted cloud data...");
+  try{
+    const record=await dnGetCloudRecord();
+    if(record&&!replaceTestRecord){
+      let saved;
+      try{saved=await dnDecrypt(record.encrypted_blob,password);}
+      catch(error){dn("dnStartFresh").hidden=false;dnStatus("The existing cloud record could not be opened with this password. Nothing has been overwritten. If this is the temporary test record, use the replacement button only if you intend to replace it.");return;}
+      if(!saved||!Array.isArray(saved.groups))throw new Error("The saved data has an unexpected format.");
+      groups=saved.groups;
+      dnDailyRecords=saved.dailyRecords||{};
+      if(!saved.dailyRecords){
+        const today=dnSelectedDate;
+        groups.forEach(g=>g.tasks.forEach(t=>{if(t.done||t.choiceSelection){dnDailyRecords[today]=dnDailyRecords[today]||{};dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};}}));
+      }
+    }
+    dailyNotesKey=true;dailyNotesUnlocked=true;dailyNotesReady=true;
+    dn("dnStartFresh").hidden=true;dn("dnEncryptionPassword").value=password;dailyNotesOverlay.style.display="none";
+    render();
+    if(!record||replaceTestRecord)await dnSave();else if(!record.dailyRecords)await dnSave();
+    dnStatus("Your encrypted Daily Notes data is unlocked.");
+  }catch(error){dnStatus("Unable to unlock: "+error.message);}
+};
+dnSave=async function(){
+  if(!dailyNotesReady||!dailyNotesUnlocked)return;
+  try{
+    const encryptedBlob=await dnEncrypt({groups,dailyRecords:dnDailyRecords},dn("dnEncryptionPassword").value);
+    const {error}=await supabaseClient.from("encrypted_lists").upsert({user_id:dailyNotesUser.id,encrypted_blob:encryptedBlob},{onConflict:"user_id"});
+    if(error)throw error;
+    dnStatus("All changes saved securely.");
+  }catch(error){dnStatus("Save failed: "+error.message);}
+};
+function dnFixLegacyTaskDates(){
+  const today=dnDateKey(new Date().toLocaleDateString("en-CA"));
+  if(!dnDailyRecords[today])dnDailyRecords[today]={};
+  groups.forEach(g=>g.tasks.forEach(t=>{
+    if(!dnDailyRecords[today][t.id]&&(t.done||t.choiceSelection))dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};
+  }));
+}
+dnFixLegacyTaskDates();
+
 </script>
 </body>
 </html>
