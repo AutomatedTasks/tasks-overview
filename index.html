@@ -1424,12 +1424,10 @@ function dnOpenTaskEditor(id) {
   document.getElementById("dnScoreFields").style.display=s.enabled?"block":"none";
   const oldSave=saveEditor;
   saveEditor=function(){
-    oldSave();
     const enabled=document.getElementById("dnScoreEnabled")?.checked;
-    if(enabled!==undefined){
-      const x=dnTaskSettings(t);
-      x.enabled=enabled;x.mode=document.getElementById("dnScoreMode").value;x.points=dnSafeNumber(document.getElementById("dnScorePoints").value,0);x.frequency=document.getElementById("dnScoreFrequency").value;x.required=Math.max(1,dnSafeNumber(document.getElementById("dnScoreRequired").value,1));x.intervalDays=Math.max(1,dnSafeNumber(document.getElementById("dnScoreInterval").value,7));x.partial=document.getElementById("dnScorePartial").value;x.missedPenalty=dnSafeNumber(document.getElementById("dnScorePenalty").value,0);x.choiceMode=document.getElementById("dnChoiceMode").value;
-    }
+    const values=enabled===undefined?null:{enabled,mode:document.getElementById("dnScoreMode").value,points:dnSafeNumber(document.getElementById("dnScorePoints").value,0),frequency:document.getElementById("dnScoreFrequency").value,required:Math.max(1,dnSafeNumber(document.getElementById("dnScoreRequired").value,1)),intervalDays:Math.max(1,dnSafeNumber(document.getElementById("dnScoreInterval").value,7)),partial:document.getElementById("dnScorePartial").value,missedPenalty:dnSafeNumber(document.getElementById("dnScorePenalty").value,0),choiceMode:document.getElementById("dnChoiceMode").value};
+    oldSave();
+    if(values){const x=dnTaskSettings(t);Object.assign(x,values);}
     saveEditor=oldSave;render();
   };
 }
@@ -1495,7 +1493,10 @@ dnUnlockData=async function(replaceTestRecord=false){
       dnDailyRecords=saved.dailyRecords||{};
       if(!saved.dailyRecords){
         const today=dnSelectedDate;
-        groups.forEach(g=>g.tasks.forEach(t=>{if(t.done||t.choiceSelection){dnDailyRecords[today]=dnDailyRecords[today]||{};dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};}}));
+        dnDailyRecords[today]=dnDailyRecords[today]||{};
+        groups.forEach(g=>g.tasks.forEach(t=>{
+          dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};
+        }));
       }
     }
     dailyNotesKey=true;dailyNotesUnlocked=true;dailyNotesReady=true;
