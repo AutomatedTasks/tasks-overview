@@ -828,8 +828,8 @@ document.addEventListener("keydown",event=>{
   if(event.key==="Escape") closeEditor();
 });
 
-render();
-  
+// Initial render is deferred until the date/scoring state below is initialized.
+
 // ==========================================
 // DAILY NOTES: ENCRYPTED CLOUD INTEGRATION
 // ==========================================
@@ -1594,6 +1594,9 @@ function dnInitGroupSettings(){
   });
 }
 dnInitGroupSettings();
+
+// Start only after every date/scoring variable and function is initialized.
+render();
 
 </script>
 </body>
