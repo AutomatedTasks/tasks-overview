@@ -1241,9 +1241,11 @@ function dnRecordFor(date, taskId) {
   return dnDailyRecords[date][taskId];
 }
 function dnTaskRecord(task) {
+  // A task with no record on the selected date must start blank.
+  // Never fall back to the task's legacy/global values: that leaks today's
+  // completion and choice into every date without its own record.
   const record = dnDailyRecords[dnSelectedDate]?.[task.id];
-  if (record) return record;
-  return {done:!!task.done,choiceSelection:task.choiceSelection||""};
+  return record || {done:false,choiceSelection:""};
 }
 function dnAllTasks() {
   return groups.flatMap(g=>g.tasks);
@@ -1502,6 +1504,9 @@ dnUnlockData=async function(replaceTestRecord=false){
           dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};
         }));
       }
+      // Older records may still carry legacy task.done / choiceSelection
+      // fields. Preserve those values on today only, never on other dates.
+      dnFixLegacyTaskDates();
     }
     if(replaceTestRecord){
       dnStatus("Replacement is disabled while we investigate the missing data. No cloud data has been changed.");
@@ -1587,11 +1592,14 @@ render=function(){
 };
 function dnInitGroupSettings(){
   if(!groups.length)return;
-  const missing=groups.filter(g=>!g.scoring);
   const even=100/groups.length;
   groups.forEach(g=>{
     if(!g.scoring)g.scoring={periodDays:28,weight:even,target:28};
   });
+  // Older scoring drafts initialized every group to zero. If all stored
+  // weights are zero, give every existing group an equal starting share.
+  const total=groups.reduce((sum,g)=>sum+Math.max(0,dnSafeNumber(g.scoring.weight,0)),0);
+  if(total===0)groups.forEach(g=>{g.scoring.weight=even;});
 }
 dnInitGroupSettings();
 
