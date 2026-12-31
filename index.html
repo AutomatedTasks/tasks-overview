@@ -1522,7 +1522,14 @@ dnUnlockData=async function(replaceTestRecord=false){
 dnSave=async function(){
   if(!dailyNotesReady||!dailyNotesUnlocked)return;
   try{
-    const encryptedBlob=await dnEncrypt({groups,dailyRecords:dnDailyRecords},dn("dnEncryptionPassword").value);
+    // Date-specific completion and choice values live only in dailyRecords.
+    // Strip legacy global fields so a selected historical date can never be
+    // mistaken for today's state during a later unlock/migration.
+    const groupsForSave=groups.map(group=>({
+      ...group,
+      tasks:group.tasks.map(({done,choiceSelection,...task})=>task)
+    }));
+    const encryptedBlob=await dnEncrypt({groups:groupsForSave,dailyRecords:dnDailyRecords},dn("dnEncryptionPassword").value);
     const {error}=await supabaseClient.from("encrypted_lists").upsert({user_id:dailyNotesUser.id,encrypted_blob:encryptedBlob},{onConflict:"user_id"});
     if(error)throw error;
     dnStatus("All changes saved securely.");
