@@ -400,6 +400,14 @@ body.reorder-mode .drag-handle { display:inline-block; }
 </div>
 
 <script>
+  // Supabase connection
+const SUPABASE_URL = "https://dolmiwfqvykcnxryffgk.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3mot8yGUY2RRR0qHzbEwAg_s305U6hf";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
 let groups = [
   {
     id:1, name:"Personal", open:true,
@@ -802,6 +810,398 @@ document.addEventListener("keydown",event=>{
 });
 
 render();
+  
+// ==========================================
+// DAILY NOTES: ENCRYPTED CLOUD INTEGRATION
+// ==========================================
+
+let dailyNotesKey = null;
+let dailyNotesUser = null;
+let dailyNotesUnlocked = false;
+let dailyNotesReady = false;
+let dailyNotesSaveTimer = null;
+
+const dailyNotesOverlay = document.createElement("div");
+dailyNotesOverlay.id = "dailyNotesSecurity";
+dailyNotesOverlay.style.cssText = `
+  position:fixed; inset:0; z-index:9999;
+  background:#f5f8f5; display:flex;
+  align-items:center; justify-content:center;
+  padding:20px; overflow:auto;
+  font-family:Arial,sans-serif; color:#26352b;
+`;
+
+dailyNotesOverlay.innerHTML = `
+  <section style="
+    width:100%;max-width:440px;background:white;
+    padding:25px;border-radius:15px;
+    border:1px solid #e1e9e1;
+  ">
+    <h2 style="color:#477b59;margin-top:0">Daily Notes</h2>
+    <p id="dnMessage">Checking your account...</p>
+
+    <div id="dnLogin" hidden>
+      <label>Email address</label>
+      <input id="dnEmail" type="email" autocomplete="email"
+        style="width:100%;padding:12px;margin:7px 0 14px">
+      <label>Account password</label>
+      <input id="dnAccountPassword" type="password"
+        autocomplete="current-password"
+        style="width:100%;padding:12px;margin:7px 0 14px">
+      <button id="dnSignIn" style="padding:12px;width:100%">
+        Sign In
+      </button>
+      <button id="dnSignUp" style="padding:12px;width:100%;margin-top:8px">
+        Create Account
+      </button>
+    </div>
+
+    <div id="dnUnlock" hidden>
+      <p>Your account is connected. Enter your Daily Notes encryption password to unlock your private data.</p>
+      <label>Encryption password</label>
+      <input id="dnEncryptionPassword" type="password"
+        autocomplete="current-password"
+        style="width:100%;padding:12px;margin:7px 0 14px">
+      <button id="dnUnlockButton" style="padding:12px;width:100%">
+        Unlock Daily Notes
+      </button>
+      <button id="dnStartFresh" hidden
+        style="padding:12px;width:100%;margin-top:10px">
+        Replace the test record and start Daily Notes
+      </button>
+    </div>
+
+    <div id="dnLocked" hidden>
+      <p>Your notes are locked.</p>
+      <button id="dnUnlockAgain" style="padding:12px;width:100%">
+        Unlock
+      </button>
+      <button id="dnLogout" style="padding:12px;width:100%;margin-top:8px">
+        Sign Out
+      </button>
+    </div>
+
+    <p id="dnStatus" style="
+      white-space:pre-wrap;overflow-wrap:anywhere;
+      color:#477b59;font-size:13px;margin-bottom:0
+    "></p>
+  </section>
+`;
+
+document.body.appendChild(dailyNotesOverlay);
+
+const dn = id => document.getElementById(id);
+
+function dnMessage(message) {
+  dn("dnMessage").textContent = message;
+}
+
+function dnStatus(message) {
+  dn("dnStatus").textContent = message;
+}
+
+function dnShow(section) {
+  ["dnLogin","dnUnlock","dnLocked"].forEach(id => {
+    dn(id).hidden = id !== section;
+  });
+}
+
+function dnBase64(bytes) {
+  let binary = "";
+  bytes.forEach(byte => binary += String.fromCharCode(byte));
+  return btoa(binary);
+}
+
+function dnFromBase64(value) {
+  return Uint8Array.from(
+    atob(value),
+    character => character.charCodeAt(0)
+  );
+}
+
+async function dnGetKey(password, salt) {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name:"PBKDF2",
+      salt,
+      iterations:600000,
+      hash:"SHA-256"
+    },
+    material,
+    {name:"AES-GCM",length:256},
+    false,
+    ["encrypt","decrypt"]
+  );
+}
+
+async function dnEncrypt(data, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await dnGetKey(password, salt);
+
+  const encrypted = await crypto.subtle.encrypt(
+    {name:"AES-GCM",iv},
+    key,
+    new TextEncoder().encode(JSON.stringify(data))
+  );
+
+  return JSON.stringify({
+    version:1,
+    algorithm:"AES-256-GCM",
+    kdf:"PBKDF2-SHA256",
+    iterations:600000,
+    salt:dnBase64(salt),
+    iv:dnBase64(iv),
+    ciphertext:dnBase64(new Uint8Array(encrypted))
+  });
+}
+
+async function dnDecrypt(blob, password) {
+  const record = JSON.parse(blob);
+
+  if (
+    record.version !== 1 ||
+    record.algorithm !== "AES-256-GCM" ||
+    record.kdf !== "PBKDF2-SHA256" ||
+    record.iterations !== 600000
+  ) {
+    throw new Error("This is not a supported Daily Notes encrypted record.");
+  }
+
+  const key = await dnGetKey(
+    password,
+    dnFromBase64(record.salt)
+  );
+
+  const decrypted = await crypto.subtle.decrypt(
+    {name:"AES-GCM",iv:dnFromBase64(record.iv)},
+    key,
+    dnFromBase64(record.ciphertext)
+  );
+
+  return JSON.parse(new TextDecoder().decode(decrypted));
+}
+
+async function dnGetCloudRecord() {
+  const {data,error} = await supabaseClient
+    .from("encrypted_lists")
+    .select("encrypted_blob")
+    .eq("user_id",dailyNotesUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+async function dnSave() {
+  if (!dailyNotesReady || !dailyNotesUnlocked) return;
+
+  try {
+    const encryptedBlob = await dnEncrypt(
+      {groups},
+      dn("dnEncryptionPassword").value
+    );
+
+    const {error} = await supabaseClient
+      .from("encrypted_lists")
+      .upsert({
+        user_id:dailyNotesUser.id,
+        encrypted_blob:encryptedBlob
+      },{onConflict:"user_id"});
+
+    if (error) throw error;
+    dnStatus("All changes saved securely.");
+  } catch(error) {
+    dnStatus("Save failed: " + error.message);
+  }
+}
+
+function dnScheduleSave() {
+  if (!dailyNotesReady || !dailyNotesUnlocked) return;
+  clearTimeout(dailyNotesSaveTimer);
+  dailyNotesSaveTimer = setTimeout(dnSave,900);
+}
+
+// Save after dashboard changes.
+const dnOriginalRender = render;
+render = function() {
+  dnOriginalRender();
+  dnScheduleSave();
+};
+
+async function dnUnlockData(replaceTestRecord = false) {
+  const password = dn("dnEncryptionPassword").value;
+
+  if (password.length < 12) {
+    dnStatus("Please enter an encryption password of at least 12 characters.");
+    return;
+  }
+
+  dnStatus("Checking your encrypted cloud data...");
+
+  try {
+    const record = await dnGetCloudRecord();
+
+    if (record && !replaceTestRecord) {
+      try {
+        const savedData = await dnDecrypt(
+          record.encrypted_blob,password
+        );
+
+        if (!savedData || !Array.isArray(savedData.groups)) {
+          throw new Error("The saved data has an unexpected format.");
+        }
+
+        groups = savedData.groups;
+      } catch(error) {
+        dn("dnStartFresh").hidden = false;
+        dnStatus(
+          "The existing cloud record could not be opened with this password.\n\n" +
+          "It may be the temporary test record from our earlier storage test. " +
+          "Nothing has been overwritten.\n\n" +
+          "If this is the test record, you can choose the button below to replace it with your Daily Notes dashboard data. " +
+          "This will permanently replace the existing test record."
+        );
+        return;
+      }
+    } else if (!record || replaceTestRecord) {
+      // The current dashboard groups become the initial data.
+      // Replacing an existing record requires the explicit button.
+    }
+
+    dailyNotesKey = true;
+    dailyNotesUnlocked = true;
+    dailyNotesReady = true;
+
+    dn("dnStartFresh").hidden = true;
+    dn("dnEncryptionPassword").value = password;
+    dailyNotesOverlay.style.display = "none";
+
+    render();
+
+    if (!record || replaceTestRecord) {
+      await dnSave();
+    } else {
+      dnStatus("Your encrypted Daily Notes data is unlocked.");
+    }
+
+  } catch(error) {
+    dnStatus("Unable to unlock: " + error.message);
+  }
+}
+
+async function dnCheckSession() {
+  try {
+    const {data,error} = await supabaseClient.auth.getSession();
+    if (error) throw error;
+
+    dailyNotesUser = data.session?.user || null;
+
+    if (dailyNotesUser) {
+      dnMessage("Signed in as " + dailyNotesUser.email);
+      dnShow("dnUnlock");
+    } else {
+      dnMessage("Sign in to your Daily Notes account.");
+      dnShow("dnLogin");
+    }
+  } catch(error) {
+    dnMessage("Account connection failed.");
+    dnStatus(error.message);
+    dnShow("dnLogin");
+  }
+}
+
+dn("dnSignIn").onclick = async () => {
+  try {
+    dnStatus("Signing in...");
+    const {error} = await supabaseClient.auth.signInWithPassword({
+      email:dn("dnEmail").value.trim(),
+      password:dn("dnAccountPassword").value
+    });
+    if (error) throw error;
+    await dnCheckSession();
+  } catch(error) {
+    dnStatus("Sign-in failed: " + error.message);
+  }
+};
+
+dn("dnSignUp").onclick = async () => {
+  try {
+    dnStatus("Creating your account...");
+    const {error} = await supabaseClient.auth.signUp({
+      email:dn("dnEmail").value.trim(),
+      password:dn("dnAccountPassword").value
+    });
+    if (error) throw error;
+    dnStatus("Account request submitted. Check your email if confirmation is required.");
+    await dnCheckSession();
+  } catch(error) {
+    dnStatus("Account creation failed: " + error.message);
+  }
+};
+
+dn("dnUnlockButton").onclick = () => dnUnlockData(false);
+
+dn("dnStartFresh").onclick = () => {
+  if (confirm(
+    "Replace the existing encrypted test record with the current Daily Notes dashboard data? This cannot be undone."
+  )) {
+    dnUnlockData(true);
+  }
+};
+
+dn("dnUnlockAgain").onclick = () => {
+  dnShow("dnUnlock");
+  dn("dnEncryptionPassword").value = "";
+  dn("dnEncryptionPassword").focus();
+};
+
+dn("dnLogout").onclick = async () => {
+  dailyNotesReady = false;
+  dailyNotesUnlocked = false;
+  dailyNotesKey = null;
+  dn("dnEncryptionPassword").value = "";
+
+  const {error} = await supabaseClient.auth.signOut();
+  if (error) dnStatus(error.message);
+
+  dailyNotesUser = null;
+  dnMessage("You have been signed out.");
+  dnShow("dnLogin");
+};
+
+function dailyNotesLock() {
+  clearTimeout(dailyNotesSaveTimer);
+  dailyNotesReady = false;
+  dailyNotesUnlocked = false;
+  dailyNotesKey = null;
+  dn("dnEncryptionPassword").value = "";
+
+  dailyNotesOverlay.style.display = "flex";
+  dnMessage("Your Daily Notes data is locked.");
+  dnShow("dnUnlock");
+  dnStatus("Your account remains signed in.");
+}
+
+// Add a manual Lock button to the dashboard.
+const dnLockButton = document.createElement("button");
+dnLockButton.className = "secondary";
+dnLockButton.textContent = "Lock";
+dnLockButton.onclick = dailyNotesLock;
+document.querySelector(".top-actions").appendChild(dnLockButton);
+
+// Keep the existing login session, but do not automatically lock
+// when Safari backgrounds the page or the browser tab changes.
+dnCheckSession();
+
 </script>
 </body>
 </html>
