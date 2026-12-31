@@ -1484,11 +1484,15 @@ dnUnlockData=async function(replaceTestRecord=false){
   dnStatus("Checking your encrypted cloud data...");
   try{
     const record=await dnGetCloudRecord();
+    if(!record&&!replaceTestRecord){
+      dnStatus("No encrypted Daily Notes record was found for this signed-in account. To protect your previous tasks, the app has not created or saved an empty dashboard. Please verify that you are signed into the same account you used before.");
+      return;
+    }
     if(record&&!replaceTestRecord){
       let saved;
       try{saved=await dnDecrypt(record.encrypted_blob,password);}
-      catch(error){dn("dnStartFresh").hidden=false;dnStatus("The existing cloud record could not be opened with this password. Nothing has been overwritten. If this is the temporary test record, use the replacement button only if you intend to replace it.");return;}
-      if(!saved||!Array.isArray(saved.groups))throw new Error("The saved data has an unexpected format.");
+      catch(error){dnStatus("The encrypted cloud record could not be opened with this password. Nothing has been changed or overwritten.");return;}
+      if(!saved||!Array.isArray(saved.groups))throw new Error("The saved data has an unexpected format. Nothing has been changed.");
       groups=saved.groups;
       dnDailyRecords=saved.dailyRecords||{};
       if(!saved.dailyRecords){
@@ -1499,10 +1503,14 @@ dnUnlockData=async function(replaceTestRecord=false){
         }));
       }
     }
+    if(replaceTestRecord){
+      dnStatus("Replacement is disabled while we investigate the missing data. No cloud data has been changed.");
+      return;
+    }
     dailyNotesKey=true;dailyNotesUnlocked=true;dailyNotesReady=true;
     dn("dnStartFresh").hidden=true;dn("dnEncryptionPassword").value=password;dailyNotesOverlay.style.display="none";
     render();
-    if(!record||replaceTestRecord)await dnSave();else if(!record.dailyRecords)await dnSave();
+    if(!record.dailyRecords)await dnSave();
     dnStatus("Your encrypted Daily Notes data is unlocked.");
   }catch(error){dnStatus("Unable to unlock: "+error.message);}
 };
