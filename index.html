@@ -1523,6 +1523,69 @@ function dnFixLegacyTaskDates(){
 }
 dnFixLegacyTaskDates();
 
+
+/* Preserve the established dashboard, reorder controls and task editor while
+   layering date-specific results over the legacy task model. */
+const dnEstablishedRender=render;
+const dnEstablishedTaskHTML=taskHTML;
+taskHTML=function(task){
+  const record=dnTaskRecord(task);
+  task.done=record.done;
+  task.choiceSelection=record.choiceSelection;
+  return dnEstablishedTaskHTML(task).replaceAll("onclick=\"openEditor(","onclick=\"dnOpenTaskEditor(");
+};
+toggleTask=function(id){
+  const task=findTask(id);if(!task)return;
+  const record=dnRecordFor(dnSelectedDate,id);
+  record.done=!record.done;
+  task.done=record.done;
+  render();
+};
+selectChoice=function(id,index){
+  const task=findTask(id);if(!task||!task.choiceOptions?.[index])return;
+  const record=dnRecordFor(dnSelectedDate,id);
+  record.choiceSelection=task.choiceOptions[index];
+  record.done=true;
+  task.choiceSelection=record.choiceSelection;
+  task.done=true;
+  render();
+  const detail=document.getElementById("details-"+id);
+  if(detail)detail.classList.add("open");
+};
+render=function(){
+  groups.forEach(group=>{
+    group.tasks.forEach(task=>{
+      const record=dnTaskRecord(task);
+      task.done=record.done;
+      task.choiceSelection=record.choiceSelection;
+    });
+  });
+  if(dnCurrentPage==="scoring"){
+    dnRenderScoring();
+    document.querySelector("h1").textContent="Scoring";
+    document.querySelector(".subtitle").textContent="Your current rolling scores.";
+    const addButton=document.querySelector(".top-actions .primary");
+    if(addButton)addButton.style.display="none";
+  } else {
+    dnEstablishedRender();
+    document.querySelector("h1").textContent="My Dashboard";
+    document.querySelector(".subtitle").textContent="Your personal space to stay organized.";
+    const addButton=document.querySelector(".top-actions .primary");
+    if(addButton)addButton.style.display="";
+  }
+  dnRenderDateBar();
+  dnScheduleSave();
+};
+function dnInitGroupSettings(){
+  if(!groups.length)return;
+  const missing=groups.filter(g=>!g.scoring);
+  const even=100/groups.length;
+  groups.forEach(g=>{
+    if(!g.scoring)g.scoring={periodDays:28,weight:even,target:28};
+  });
+}
+dnInitGroupSettings();
+
 </script>
 </body>
 </html>
