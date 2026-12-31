@@ -1,0 +1,315 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Notes - Encrypted Storage Test</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  max-width: 650px;
+  margin: 30px auto;
+  padding: 20px;
+  background: #f5f8f5;
+  color: #263b2c;
+}
+h1 { color: #315c3d; }
+section {
+  background: white;
+  padding: 18px;
+  margin: 18px 0;
+  border-radius: 12px;
+  border: 1px solid #d8e4d9;
+}
+input, textarea, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0 12px;
+  font-size: 16px;
+  border-radius: 7px;
+}
+input, textarea { border: 1px solid #b9cbbb; }
+button {
+  background: #477b52;
+  color: white;
+  border: none;
+  font-weight: bold;
+}
+button:disabled { opacity: .5; }
+#status {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #edf4ed;
+  padding: 14px;
+  border-radius: 8px;
+}
+small { color: #586b5c; }
+</style>
+</head>
+<body>
+
+<h1>Daily Notes</h1>
+<h2>Encrypted Cloud Storage Test</h2>
+
+<section>
+<h3>1. Supabase Connection</h3>
+<label>Project URL</label>
+<input id="projectUrl" placeholder="https://your-project.supabase.co">
+
+<label>Publishable Key</label>
+<input id="publishableKey" placeholder="sb_publishable_...">
+
+<button id="connectButton">Connect to Supabase</button>
+<div id="accountStatus">Not connected.</div>
+</section>
+
+<section>
+<h3>2. Encryption Password</h3>
+<label>Temporary encryption password</label>
+<input id="encryptionPassword" type="password"
+placeholder="Enter a temporary test password">
+
+<small>Use at least 12 characters. Do not use your eventual permanent Daily Notes password.</small>
+</section>
+
+<section>
+<h3>3. Test Information</h3>
+<label>Sample information to encrypt</label>
+<textarea id="sampleText" rows="4">This is a private Daily Notes storage test.</textarea>
+
+<button id="saveButton" disabled>Encrypt and Save to Supabase</button>
+<button id="loadButton" disabled>Retrieve and Decrypt from Supabase</button>
+
+<div id="status">Waiting for connection.</div>
+</section>
+
+<script type="module">
+import { createClient } from
+"https://esm.sh/@supabase/supabase-js@2";
+
+let supabase = null;
+let currentUser = null;
+
+const $ = id => document.getElementById(id);
+
+function show(message) {
+  $("status").textContent = message;
+}
+
+function updateButtons() {
+  const ready = !!currentUser;
+  $("saveButton").disabled = !ready;
+  $("loadButton").disabled = !ready;
+}
+
+async function getKey(password, salt) {
+  const encoder = new TextEncoder();
+
+  const material = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: 600000,
+      hash: "SHA-256"
+    },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function toBase64(bytes) {
+  let binary = "";
+  bytes.forEach(byte => binary += String.fromCharCode(byte));
+  return btoa(binary);
+}
+
+function fromBase64(value) {
+  return Uint8Array.from(
+    atob(value),
+    character => character.charCodeAt(0)
+  );
+}
+
+async function encryptText(plaintext, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await getKey(password, salt);
+
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(plaintext)
+  );
+
+  return JSON.stringify({
+    version: 1,
+    algorithm: "AES-256-GCM",
+    kdf: "PBKDF2-SHA256",
+    iterations: 600000,
+    salt: toBase64(salt),
+    iv: toBase64(iv),
+    ciphertext: toBase64(new Uint8Array(encrypted))
+  });
+}
+
+async function decryptText(blob, password) {
+  const record = JSON.parse(blob);
+
+  if (
+    record.version !== 1 ||
+    record.algorithm !== "AES-256-GCM" ||
+    record.kdf !== "PBKDF2-SHA256" ||
+    record.iterations !== 600000
+  ) {
+    throw new Error("Unsupported encrypted record format.");
+  }
+
+  const salt = fromBase64(record.salt);
+  const iv = fromBase64(record.iv);
+  const ciphertext = fromBase64(record.ciphertext);
+  const key = await getKey(password, salt);
+
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ciphertext
+  );
+
+  return new TextDecoder().decode(decrypted);
+}
+
+$("connectButton").addEventListener("click", async () => {
+  try {
+    const url = $("projectUrl").value.trim();
+    const key = $("publishableKey").value.trim();
+
+    if (!url || !key) {
+      $("accountStatus").textContent =
+        "Enter your Project URL and Publishable Key.";
+      return;
+    }
+
+    supabase = createClient(url, key, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+
+    currentUser = data.session?.user || null;
+
+    if (!currentUser) {
+      $("accountStatus").textContent =
+        "Connected, but no active login. Please log in first.";
+      updateButtons();
+      return;
+    }
+
+    $("accountStatus").textContent =
+      "Connected and logged in: " + currentUser.email;
+
+    updateButtons();
+
+  } catch (error) {
+    $("accountStatus").textContent =
+      "Connection error: " + error.message;
+  }
+});
+
+$("saveButton").addEventListener("click", async () => {
+  try {
+    const password = $("encryptionPassword").value;
+    const plaintext = $("sampleText").value;
+
+    if (password.length < 12) {
+      show("Please use a temporary password of at least 12 characters.");
+      return;
+    }
+
+    if (!plaintext.trim()) {
+      show("Enter some sample information first.");
+      return;
+    }
+
+    show("Encrypting information in your browser...");
+
+    const encryptedBlob = await encryptText(plaintext, password);
+
+    const { error } = await supabase
+      .from("encrypted_lists")
+      .upsert({
+        user_id: currentUser.id,
+        encrypted_blob: encryptedBlob
+      }, {
+        onConflict: "user_id"
+      });
+
+    if (error) throw error;
+
+    show(
+      "SUCCESS: Your encrypted information was saved to Supabase.\n\n" +
+      "Only the encrypted information was sent to the database."
+    );
+
+  } catch (error) {
+    show("Save failed: " + error.message);
+  }
+});
+
+$("loadButton").addEventListener("click", async () => {
+  try {
+    const password = $("encryptionPassword").value;
+
+    if (!password) {
+      show("Enter your temporary encryption password.");
+      return;
+    }
+
+    show("Retrieving encrypted information...");
+
+    const { data, error } = await supabase
+      .from("encrypted_lists")
+      .select("encrypted_blob")
+      .eq("user_id", currentUser.id)
+      .single();
+
+    if (error) throw error;
+
+    const plaintext = await decryptText(
+      data.encrypted_blob,
+      password
+    );
+
+    show(
+      "SUCCESS: Your information was retrieved and decrypted!\n\n" +
+      "Recovered information:\n\n" + plaintext
+    );
+
+  } catch (error) {
+    show(
+      "Retrieval or decryption failed.\n\n" +
+      "Check your password and try again.\n\n" +
+      error.message
+    );
+  }
+});
+</script>
+
+</body>
+</html>
