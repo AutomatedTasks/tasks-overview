@@ -1507,6 +1507,8 @@ dnUnlockData=async function(replaceTestRecord=false){
       // Older records may still carry legacy task.done / choiceSelection
       // fields. Preserve those values on today only, never on other dates.
       dnFixLegacyTaskDates();
+      // Initialize weights on the actual saved groups, not just seed groups.
+      dnInitGroupSettings();
     }
     if(replaceTestRecord){
       dnStatus("Replacement is disabled while we investigate the missing data. No cloud data has been changed.");
@@ -1536,10 +1538,13 @@ dnSave=async function(){
   }catch(error){dnStatus("Save failed: "+error.message);}
 };
 function dnFixLegacyTaskDates(){
-  const today=dnDateKey(new Date().toLocaleDateString("en-CA"));
-  if(!dnDailyRecords[today])dnDailyRecords[today]={};
+  // Legacy task.done values came from the prior date-based app. When first
+  // encountered after midnight, preserve them on yesterday rather than
+  // incorrectly marking a new day as completed.
+  const legacyDate=dnDateAdd(dnDateKey(new Date().toLocaleDateString("en-CA")),-1);
+  if(!dnDailyRecords[legacyDate])dnDailyRecords[legacyDate]={};
   groups.forEach(g=>g.tasks.forEach(t=>{
-    if(!dnDailyRecords[today][t.id]&&(t.done||t.choiceSelection))dnDailyRecords[today][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};
+    if(!dnDailyRecords[legacyDate][t.id]&&(t.done||t.choiceSelection))dnDailyRecords[legacyDate][t.id]={done:!!t.done,choiceSelection:t.choiceSelection||""};
   }));
 }
 dnFixLegacyTaskDates();
